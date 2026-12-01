@@ -1,0 +1,62 @@
+#!/usr/sbin/nft -f
+# Lab firewall and ACL examples for a single Linux practice host (LINUX-01).
+# Review and edit the lab_mgmt set before applying. A wrong management CIDR can
+# drop your current SSH session.
+#
+# Check syntax (does not apply the rules):
+#   sudo nft -c -f firewall/lab.nft
+# Apply on a practice host only:
+#   sudo nft -f firewall/lab.nft
+
+flush ruleset
+
+table inet lab_filter {
+    # ACL source for management access. Change this to your lab management subnet
+    # or to a single host CIDR before applying the ruleset.
+    set lab_mgmt {
+        type ipv4_addr
+        flags interval
+        elements = { 10.20.0.0/24 }
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # Allow traffic on the loopback interface.
+        iifname "lo" accept
+
+        # Allow packets that belong to connections this host already accepted.
+        ct state established,related accept
+
+        # Drop invalid packets early.
+        ct state invalid drop
+
+        # Allow IPv4 ICMP echo so WAN / LAN reachability checks can work.
+        icmp type echo-request accept
+
+        # Allow IPv6 echo and neighbour discovery so IPv6 on the host keeps working.
+        icmpv6 type { echo-request, nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+
+        # ACL: accept SSH only from the lab management set.
+        tcp dport 22 ip saddr @lab_mgmt accept
+
+        # Anything else on the input hook hits the drop policy.
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        # This host is not a router in the default lab, so forwarded traffic is
+        # dropped. Established/related is allowed in case you later add a short
+        # lab forward rule and need return traffic to pass.
+        ct state established,related accept
+        ct state invalid drop
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+
+        # Allow this host to start outbound connections. Add egress ACLs here
+        # if you later want to restrict what LINUX-01 may reach.
+    }
+}

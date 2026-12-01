@@ -1,0 +1,26 @@
+# Local secrets and tool output
+.env
+.env.*
+!.env.example
+
+# OpenZiti enrollment tokens and enrolled identity files contain private material
+*.jwt
+*-identity.json
+lab-http-host.json
+lab-http-client.json
+
+# Keys and certificates
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor and OS
+.DS_Store
+*.swp
